@@ -1,13 +1,14 @@
 from src.booking_dialog import BookingDialog
 from PyQt6.QtWidgets import QApplication, QMessageBox
 import sys
+import datetime
 from unittest.mock import MagicMock, patch
 
 def test_delete_booking_signature():
     app = QApplication(sys.argv)
     
     # Mock data to avoid DB connection in test
-    dialog = BookingDialog(None, 1, 1)
+    dialog = BookingDialog(datetime.date.today(), 1, 1)
     
     # Mock QMessageBox to prevent actual popup
     with patch.object(QMessageBox, 'question', return_value=QMessageBox.StandardButton.No) as mock_msg:

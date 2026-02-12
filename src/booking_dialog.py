@@ -5,7 +5,7 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QLabel, QLineEdit,
 from PyQt6.QtCore import Qt, QUrl
 from PyQt6.QtGui import QTextDocument
 from PyQt6.QtPrintSupport import QPrinter, QPrintDialog
-from database import Booking, Bus, Trip, db
+from database import Booking, Bus, db
 from utils import resource_path
 
 class BookingDialog(QDialog):
@@ -94,7 +94,7 @@ class BookingDialog(QDialog):
         add_field("EMBARQUE:", self.boarding_edit) # [cite: 6]
         
         self.seller_edit = QLineEdit()
-        add_field("VENDEDOR:", self.seller_edit) # [cite: 11]
+        add_field("CORRETOR:", self.seller_edit) # [cite: 11]
         
         layout.addStretch()
         
@@ -244,16 +244,6 @@ class BookingDialog(QDialog):
                 # CORREÇÃO: Usando logo_path em vez de logo_html dentro da string
                 logo_html = f"<img src='file:///{logo_path}' width='50' style='display:block; margin: 0 auto;'>"
             
-            # Busca nome do motorista [cite: 3]
-            try:
-                db.connect(reuse_if_open=True)
-                trip = Trip.get_or_none(Trip.trip_date == self.trip_date, Trip.bus_id == self.bus_id)
-                driver_name = trip.driver_name if trip else "N/A"
-            except:
-                driver_name = "N/A"
-            finally:
-                if not db.is_closed(): db.close()
-
             # Montagem do HTML para impressão [cite: 1, 2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
             html = f"""
             <html>
@@ -266,8 +256,6 @@ class BookingDialog(QDialog):
                 <hr style="border-top: 1px dashed black;">
                 <p><b>Data da Viagem:</b> {self.trip_date.strftime('%d/%m/%Y')}</p>
                 <p><b>Onibus:</b> {self.bus_info_text}</p>
-                <p><b>Motorista:</b> {driver_name}</p>
-                <p><b>Origem:</b> --</p>
                 <p><b>Destino:</b> {self.booking_record.destination or '--'}</p>
                 <p><b>Embarque:</b> {self.booking_record.boarding_location or '--'}</p>
                 <hr style="border-top: 1px dashed black;">
@@ -278,7 +266,7 @@ class BookingDialog(QDialog):
                 <p><b>Telefone:</b> {self.booking_record.passenger_phone or '--'}</p>
                 <br>
                 <p><b>Valor:</b> R$ {self.booking_record.price or 0.0:.2f}</p>
-                <p><b>Vendedor:</b> {self.booking_record.seller_name or '--'}</p>
+                <p><b>Corretor:</b> {self.booking_record.seller_name or '--'}</p>
                 <p><b>Data Venda:</b> {datetime.datetime.now().strftime('%d/%m/%Y %H:%M')}</p>
                 <hr style="border-top: 1px dashed black;">
                 <center><p>Boa Viagem!</p></center>
