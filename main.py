@@ -4,8 +4,10 @@ from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QLineEdit, QPushButton, QGridLayout, QFrame
 )
-from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtCore import Qt, QTimer, QUrl
 from PyQt6.QtGui import QFont, QPalette, QColor, QPainter
+from PyQt6.QtMultimedia import QMediaPlayer, QAudioOutput
+import os
 
 class TranslucentBackgroundWidget(QWidget):
     def __init__(self, parent=None):
@@ -177,6 +179,32 @@ class TeamRandomizerApp(QMainWindow):
         self.max_ticks = 20 # Number of shuffles before stopping
         self.current_names = []
 
+        # Audio Setup
+        self.setup_audio()
+
+    def setup_audio(self):
+        # Media players
+        self.player_spin = QMediaPlayer()
+        self.audio_output_spin = QAudioOutput()
+        self.player_spin.setAudioOutput(self.audio_output_spin)
+
+        self.player_finish = QMediaPlayer()
+        self.audio_output_finish = QAudioOutput()
+        self.player_finish.setAudioOutput(self.audio_output_finish)
+
+        # Replace these filenames with the actual audio files you have
+        # e.g., "roleta.mp3" and "pronto.mp3" in the same directory
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        spin_path = os.path.join(base_dir, "audio_roleta.mp3")
+        finish_path = os.path.join(base_dir, "audio_pronto.mp3")
+
+        # Only set sources if files exist to avoid errors,
+        # but the logic is ready for when you add the files.
+        if os.path.exists(spin_path):
+            self.player_spin.setSource(QUrl.fromLocalFile(spin_path))
+        if os.path.exists(finish_path):
+            self.player_finish.setSource(QUrl.fromLocalFile(finish_path))
+
     def start_draw(self):
         # Get names from inputs
         self.current_names = [input_field.text().strip() or "Jogador" for input_field in self.name_inputs]
@@ -184,6 +212,10 @@ class TeamRandomizerApp(QMainWindow):
         # Disable button during animation
         self.sort_btn.setEnabled(False)
         self.sort_btn.setText("SORTEANDO...")
+
+        # Play spin audio
+        self.player_spin.setPosition(0)
+        self.player_spin.play()
 
         # Start animation timer (interval in ms)
         self.animation_ticks = 0
@@ -207,6 +239,11 @@ class TeamRandomizerApp(QMainWindow):
             self.finish_draw()
 
     def finish_draw(self):
+        # Stop spin audio and play finish audio
+        self.player_spin.stop()
+        self.player_finish.setPosition(0)
+        self.player_finish.play()
+
         # Final shuffle for the actual result
         final_shuffled = self.current_names.copy()
         random.shuffle(final_shuffled)
