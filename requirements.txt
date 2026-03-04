@@ -1,5 +1,1 @@
-peewee
 PyQt6
-psycopg2-binary
-python-dotenv
-qt-material
