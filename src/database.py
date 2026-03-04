@@ -35,8 +35,8 @@ class Driver(BaseModel):
 
 class Booking(BaseModel):
     trip_date = DateField()
-    seat_number = IntegerField()
-    bus_id = IntegerField(default=1) 
+    seat_number = IntegerField(null=True)
+    bus_id = IntegerField(null=True, default=1)
     passenger_name = CharField()
     passenger_rg = CharField(null=True)
     passenger_phone = CharField(null=True)
@@ -46,10 +46,7 @@ class Booking(BaseModel):
     seller_name = CharField(null=True) # New Field: Vendedor
     status = CharField(default='sold') 
 
-    class Meta:
-        indexes = (
-            (('trip_date', 'seat_number', 'bus_id'), True),
-        )
+    # Unique constraints will be handled partially or logically
 
 class Trip(BaseModel):
     trip_date = DateField()
@@ -111,13 +108,18 @@ def initialize_db():
                     print(f"Error adding column seller_name: {e}")
                     db.rollback()
 
-            # --- MIGRATION: FIX UNIQUE CONSTRAINT ---
+            # --- MIGRATION: FIX UNIQUE CONSTRAINT AND NULLABILITY ---
             try:
                 db.execute_sql('DROP INDEX IF EXISTS booking_trip_date_seat_number')
                 db.execute_sql('ALTER TABLE booking DROP CONSTRAINT IF EXISTS booking_trip_date_seat_number')
-                db.execute_sql('CREATE UNIQUE INDEX IF NOT EXISTS booking_trip_date_seat_number_bus_id ON booking (trip_date, seat_number, bus_id)')
+                db.execute_sql('DROP INDEX IF EXISTS booking_trip_date_seat_number_bus_id')
+                db.execute_sql('ALTER TABLE booking DROP CONSTRAINT IF EXISTS booking_trip_date_seat_number_bus_id')
+                db.execute_sql('ALTER TABLE booking ALTER COLUMN seat_number DROP NOT NULL')
+                db.execute_sql('ALTER TABLE booking ALTER COLUMN bus_id DROP NOT NULL')
+                # Create a partial unique index to prevent double booking on real seats, but allow multiple NULL seats
+                db.execute_sql('CREATE UNIQUE INDEX IF NOT EXISTS booking_trip_bus_seat_idx ON booking (trip_date, bus_id, seat_number) WHERE seat_number IS NOT NULL AND bus_id IS NOT NULL')
             except Exception as e:
-                # print(f"Migration warning: {e}")
+                print(f"Migration warning: {e}")
                 db.rollback()
 
         else:

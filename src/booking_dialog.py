@@ -9,13 +9,13 @@ from database import Booking, Bus, db
 from utils import resource_path
 
 class BookingDialog(QDialog):
-    def __init__(self, trip_date, seat_number, bus_id=1, parent=None):
+    def __init__(self, trip_date, seat_number=None, bus_id=None, booking_record=None, parent=None):
         super().__init__(parent)
         self.trip_date = trip_date
         self.seat_number = seat_number
         self.bus_id = bus_id
-        self.booking_record = None
-        self.bus_info_text = f"ID: {bus_id}"
+        self.booking_record = booking_record
+        self.bus_info_text = f"ID: {bus_id}" if bus_id else "A DEFINIR"
         
         # Estilo visual do diálogo
         self.setStyleSheet("""
@@ -42,11 +42,14 @@ class BookingDialog(QDialog):
         self.load_data()
 
     def load_bus_info(self):
+        if not self.bus_id:
+            self.bus_info_text = "A DEFINIR"
+            return
         try:
             db.connect(reuse_if_open=True)
             bus = Bus.get_or_none(Bus.id == self.bus_id)
             if bus:
-                # Exibe número e placa do ônibus [cite: 2]
+                # Exibe número e placa do ônibus
                 self.bus_info_text = f"{bus.number} ({bus.plate})"
         except Exception as e:
             print(f"Erro ao carregar info do ônibus: {e}")
@@ -55,15 +58,16 @@ class BookingDialog(QDialog):
                 db.close()
 
     def init_ui(self):
-        self.setWindowTitle(f"Reserva - Assento {self.seat_number}")
+        seat_display = self.seat_number if self.seat_number else "A DEFINIR"
+        self.setWindowTitle(f"Reserva - Assento {seat_display}")
         self.setFixedSize(450, 680)
         
         layout = QVBoxLayout(self)
         layout.setSpacing(8)
         layout.setContentsMargins(20, 20, 20, 20)
         
-        # Cabeçalho com informações da viagem [cite: 1, 2, 15]
-        info_label = QLabel(f"DATA: {self.trip_date.strftime('%d/%m/%Y')}  |  ÔNIBUS: {self.bus_info_text}  |  ASSENTO: {self.seat_number}")
+        # Cabeçalho com informações da viagem
+        info_label = QLabel(f"DATA: {self.trip_date.strftime('%d/%m/%Y')}  |  ÔNIBUS: {self.bus_info_text}  |  ASSENTO: {seat_display}")
         info_label.setStyleSheet("font-size: 16px; color: #1976D2; border-bottom: 2px solid #1976D2; padding-bottom: 5px;")
         info_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(info_label)
@@ -134,15 +138,17 @@ class BookingDialog(QDialog):
     def load_data(self):
         try:
             db.connect(reuse_if_open=True)
-            self.booking_record = Booking.get_or_none(
-                Booking.trip_date == self.trip_date,
-                Booking.seat_number == self.seat_number,
-                Booking.bus_id == self.bus_id
-            )
+            if not self.booking_record and self.seat_number and self.bus_id:
+                self.booking_record = Booking.get_or_none(
+                    Booking.trip_date == self.trip_date,
+                    Booking.seat_number == self.seat_number,
+                    Booking.bus_id == self.bus_id
+                )
             
             if self.booking_record:
+                seat_display = self.booking_record.seat_number if self.booking_record.seat_number else "A DEFINIR"
                 status_text = "(BLOQUEADO)" if self.booking_record.status == 'blocked' else "(OCUPADO)"
-                self.setWindowTitle(f"Detalhes - Assento {self.seat_number} {status_text}")
+                self.setWindowTitle(f"Detalhes - Assento {seat_display} {status_text}")
                 self.name_edit.setText(self.booking_record.passenger_name)
                 self.rg_edit.setText(self.booking_record.passenger_rg or "")
                 self.phone_edit.setText(self.booking_record.passenger_phone or "")
@@ -184,8 +190,8 @@ class BookingDialog(QDialog):
             else:
                 Booking.create(
                     trip_date=self.trip_date,
-                    seat_number=self.seat_number,
-                    bus_id=self.bus_id,
+                    seat_number=self.seat_number, # Can be None
+                    bus_id=self.bus_id, # Can be None
                     passenger_name=name,
                     passenger_rg=self.rg_edit.text(),
                     passenger_phone=self.phone_edit.text(),
@@ -244,7 +250,10 @@ class BookingDialog(QDialog):
                 # CORREÇÃO: Usando logo_path em vez de logo_html dentro da string
                 logo_html = f"<img src='file:///{logo_path}' width='50' style='display:block; margin: 0 auto;'>"
             
-            # Montagem do HTML para impressão [cite: 1, 2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+            seat_display = self.booking_record.seat_number if self.booking_record.seat_number else "A DEFINIR"
+            bus_display = self.bus_info_text
+
+            # Montagem do HTML para impressão
             html = f"""
             <html>
             <body style="font-family: monospace; font-size: 10pt; width: 100%;">
@@ -255,11 +264,11 @@ class BookingDialog(QDialog):
                 </center>
                 <hr style="border-top: 1px dashed black;">
                 <p><b>Data da Viagem:</b> {self.trip_date.strftime('%d/%m/%Y')}</p>
-                <p><b>Onibus:</b> {self.bus_info_text}</p>
+                <p><b>Onibus:</b> {bus_display}</p>
                 <p><b>Destino:</b> {self.booking_record.destination or '--'}</p>
                 <p><b>Embarque:</b> {self.booking_record.boarding_location or '--'}</p>
                 <hr style="border-top: 1px dashed black;">
-                <h2 align="center">POLTRONA {self.seat_number}</h2>
+                <h2 align="center">POLTRONA: {seat_display}</h2>
                 <hr style="border-top: 1px dashed black;">
                 <p><b>Passageiro:</b> {self.booking_record.passenger_name}</p>
                 <p><b>RG:</b> {self.booking_record.passenger_rg or '--'}</p>

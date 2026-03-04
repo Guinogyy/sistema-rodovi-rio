@@ -3,12 +3,13 @@ import datetime
 import os
 from PyQt6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, 
                              QHBoxLayout, QLabel, QDateEdit, QPushButton, QMessageBox, 
-                             QScrollArea, QComboBox, QFrame, QSplashScreen)
+                             QScrollArea, QComboBox, QFrame, QSplashScreen, QStackedWidget, QListWidget, QListWidgetItem)
 from PyQt6.QtCore import QDate, Qt, QTimer
-from PyQt6.QtGui import QIcon, QPixmap
+from PyQt6.QtGui import QIcon, QPixmap, QFont
 from qt_material import apply_stylesheet
 from database import Trip, Bus, Driver, db, initialize_db
 from bus_widget import BusWidget
+from day_list_widget import DayListWidget
 from trip_dialog import TripDialog
 from registration_dialog import RegistrationDialog
 from report_dialog import ReportDialog
@@ -18,111 +19,139 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Sistema de Reservas - Rodoviária")
-        self.setGeometry(100, 100, 1000, 750)
+        self.setGeometry(100, 100, 1200, 800)
         
         # Icon
         logo_path = resource_path(os.path.join('assets', 'logo.png'))
         if os.path.exists(logo_path):
             self.setWindowIcon(QIcon(logo_path))
 
-        # Central Widget
+        # Central Widget & Main Layout
         central_widget = QWidget()
         central_widget.setObjectName("CentralWidget") 
-        # Set dark background as requested (black/dark grey)
         central_widget.setStyleSheet("QWidget#CentralWidget { background-color: #121212; }")
         self.setCentralWidget(central_widget)
         
-        # Main Layout (Vertical)
-        # Header (Controls) -> Body (Images + Bus)
-        main_layout = QVBoxLayout(central_widget)
-        main_layout.setContentsMargins(10, 10, 10, 10) 
+        main_layout = QHBoxLayout(central_widget)
+        main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.setSpacing(0)
+
+        # --- SIDEBAR (Menu Lateral) ---
+        sidebar_widget = QWidget()
+        sidebar_widget.setFixedWidth(250)
+        sidebar_widget.setStyleSheet("background-color: #1E1E1E; border-right: 1px solid #333;")
+        sidebar_layout = QVBoxLayout(sidebar_widget)
+        sidebar_layout.setContentsMargins(10, 20, 10, 20)
+
+        logo_label = QLabel("TRANS MAGALHAES")
+        logo_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        logo_label.setStyleSheet("color: white; font-size: 20px; font-weight: bold; border: none; margin-bottom: 20px;")
+        sidebar_layout.addWidget(logo_label)
+
+        self.sidebar_list = QListWidget()
+        self.sidebar_list.setStyleSheet("""
+            QListWidget { background-color: transparent; border: none; }
+            QListWidget::item { color: #BDBDBD; padding: 15px; font-size: 16px; border-radius: 5px; margin-bottom: 5px; }
+            QListWidget::item:selected { background-color: #1976D2; color: white; font-weight: bold; }
+            QListWidget::item:hover:!selected { background-color: #333; }
+        """)
         
-        # --- HEADER (Controls Only) ---
+        item_list = QListWidgetItem("Lista do Dia")
+        item_map = QListWidgetItem("Mapa do Ônibus")
+        self.sidebar_list.addItem(item_list)
+        self.sidebar_list.addItem(item_map)
+        self.sidebar_list.setCurrentRow(0)
+        self.sidebar_list.currentRowChanged.connect(self.change_page)
+
+        sidebar_layout.addWidget(self.sidebar_list)
+
+        self.manage_btn = QPushButton("Gerenciar Cadastros")
+        self.manage_btn.setStyleSheet("""
+            QPushButton {
+                background-color: #333; color: white; font-size: 14px; font-weight: bold; padding: 15px; border-radius: 5px;
+            }
+            QPushButton:hover { background-color: #555; }
+        """)
+        self.manage_btn.clicked.connect(self.open_registration)
+        sidebar_layout.addStretch()
+        sidebar_layout.addWidget(self.manage_btn)
+
+        # --- CONTENT AREA (Stacked Widget) ---
+        self.stacked_widget = QStackedWidget()
+
+        # Page 0: Lista do Dia
+        self.day_list_page = DayListWidget(self)
+        self.stacked_widget.addWidget(self.day_list_page)
+
+        # Page 1: Mapa do Ônibus
+        self.bus_map_page = self.create_bus_map_page()
+        self.stacked_widget.addWidget(self.bus_map_page)
+
+        main_layout.addWidget(sidebar_widget)
+        main_layout.addWidget(self.stacked_widget)
+        
+        # Initial Load
+        self.load_bus_list()
+        self.on_filter_changed() # Trigger initial load for map
+
+        # Auto-Refresh Timer (Real-time sync)
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.refresh_data)
+        self.timer.start(5000)
+
+    def create_bus_map_page(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(20, 20, 20, 20)
+
+        # --- HEADER PARA MAPA DO ÔNIBUS ---
         header_container = QFrame()
         header_container.setStyleSheet("""
-            QFrame {
-                background-color: rgba(255, 255, 255, 200); 
-                border-radius: 10px; 
-                border: 1px solid rgba(255, 255, 255, 100);
-                color: #333;
-            }
+            QFrame { background-color: rgba(255, 255, 255, 200); border-radius: 10px; color: #333; }
         """)
-        header_container.setMaximumHeight(100) # Keep compact
-        
+        header_container.setMaximumHeight(100)
         header_layout = QVBoxLayout(header_container)
-        header_layout.setContentsMargins(10, 5, 10, 5)
         
-        # Row 1: Date, Bus, Manage
         row1_layout = QHBoxLayout()
-        
         date_label = QLabel("Data:")
-        date_label.setStyleSheet("font-weight: bold; font-size: 13px; border: none; background: transparent;")
-        self.date_edit = QDateEdit()
-        self.date_edit.setCalendarPopup(True)
-        self.date_edit.setDate(QDate.currentDate())
-        self.date_edit.setDisplayFormat("dd/MM/yyyy")
-        self.date_edit.dateChanged.connect(self.on_filter_changed)
-        self.date_edit.setStyleSheet("color: black; background: white; padding: 2px;")
+        date_label.setStyleSheet("font-weight: bold; border: none; background: transparent;")
+
+        self.map_date_edit = QDateEdit()
+        self.map_date_edit.setCalendarPopup(True)
+        self.map_date_edit.setDate(QDate.currentDate())
+        self.map_date_edit.setDisplayFormat("dd/MM/yyyy")
+        self.map_date_edit.dateChanged.connect(self.on_filter_changed)
+        self.map_date_edit.setStyleSheet("color: black; background: white; padding: 2px;")
 
         bus_label = QLabel("Ônibus:")
-        bus_label.setStyleSheet("font-weight: bold; font-size: 13px; margin-left: 15px; border: none; background: transparent;")
+        bus_label.setStyleSheet("font-weight: bold; margin-left: 15px; border: none; background: transparent;")
+
         self.bus_combo = QComboBox()
         self.bus_combo.currentIndexChanged.connect(self.on_filter_changed)
         self.bus_combo.setStyleSheet("color: black; background: white; padding: 2px; min-width: 150px;")
 
-        self.manage_btn = QPushButton("Gerenciar")
-        self.manage_btn.setStyleSheet("""
-            QPushButton {
-                background-color: #00796B; 
-                color: white; 
-                border-radius: 4px; 
-                padding: 3px 8px;
-                font-size: 11px;
-                font-weight: bold;
-            }
-            QPushButton:hover { background-color: #004D40; }
-        """)
-        self.manage_btn.clicked.connect(self.open_registration)
-
         row1_layout.addWidget(date_label)
-        row1_layout.addWidget(self.date_edit)
+        row1_layout.addWidget(self.map_date_edit)
         row1_layout.addWidget(bus_label)
         row1_layout.addWidget(self.bus_combo)
-        row1_layout.addWidget(self.manage_btn)
         row1_layout.addStretch()
-        
-        # Row 2: Info & Actions
+
         row2_layout = QHBoxLayout()
-        
         self.driver_label = QLabel("Motorista: ---")
         self.driver_label.setStyleSheet("font-size: 13px; color: #D32F2F; font-weight: bold; border: none; background: transparent;")
-        
         self.plate_label = QLabel("Placa: ---")
         self.plate_label.setStyleSheet("font-size: 13px; color: #1976D2; font-weight: bold; margin-left: 15px; border: none; background: transparent;")
         
-        self.edit_trip_btn = QPushButton("Alterar Viagem")
+        self.edit_trip_btn = QPushButton("Alterar Viagem / Definir Motorista")
         self.edit_trip_btn.setStyleSheet("""
-            QPushButton {
-                background-color: #333; 
-                color: white; 
-                border-radius: 4px; 
-                padding: 3px 8px;
-                font-size: 11px;
-            }
+            QPushButton { background-color: #333; color: white; border-radius: 4px; padding: 5px 10px; font-weight: bold; }
             QPushButton:hover { background-color: #555; }
         """)
         self.edit_trip_btn.clicked.connect(self.open_trip_dialog)
 
         self.print_btn = QPushButton("Imprimir Lista")
         self.print_btn.setStyleSheet("""
-            QPushButton {
-                background-color: #5D4037; 
-                color: white; 
-                border-radius: 4px; 
-                padding: 3px 8px;
-                font-size: 11px;
-                margin-left: 5px;
-            }
+            QPushButton { background-color: #5D4037; color: white; border-radius: 4px; padding: 5px 10px; font-weight: bold; }
             QPushButton:hover { background-color: #3E2723; }
         """)
         self.print_btn.clicked.connect(self.open_report)
@@ -135,20 +164,14 @@ class MainWindow(QMainWindow):
         
         header_layout.addLayout(row1_layout)
         header_layout.addLayout(row2_layout)
+        layout.addWidget(header_container)
         
-        main_layout.addWidget(header_container)
-        
-        # --- BODY AREA ---
+        # --- CORPO DO MAPA DO ÔNIBUS ---
         body_layout = QHBoxLayout()
-        
-        # Center: Bus Widget
         center_widget_area = QVBoxLayout()
-        
-        # Labels for Front/Back
-        label_style = "font-style: italic; color: white; font-weight: bold; font-size: 14px; background-color: rgba(50,50,50,200); border-radius: 5px; padding: 4px;"
         back_label = QLabel("Fundo do Ônibus")
         back_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        back_label.setStyleSheet(label_style)
+        back_label.setStyleSheet("font-style: italic; color: white; font-weight: bold; font-size: 14px; background-color: rgba(50,50,50,200); border-radius: 5px; padding: 4px;")
         
         self.bus_widget = BusWidget()
         scroll = QScrollArea()
@@ -157,32 +180,28 @@ class MainWindow(QMainWindow):
         scroll.setAlignment(Qt.AlignmentFlag.AlignCenter)
         scroll.setStyleSheet("background: transparent; border: none;")
         scroll.viewport().setStyleSheet("background: transparent;")
-        
-        # Restrict width to make it 'compact' / 'narrow' as requested
         scroll.setFixedWidth(550) 
         
         center_widget_area.addWidget(back_label)
         center_widget_area.addWidget(scroll)
         center_widget_area.setAlignment(Qt.AlignmentFlag.AlignCenter)
         
-        # Assemble Body
-        # Centered Layout
         body_layout.addStretch()
         body_layout.addLayout(center_widget_area)
         body_layout.addStretch()
         
-        main_layout.addLayout(body_layout)
-        
-        # Load Bus List
-        self.load_bus_list()
-        
-        # Initial Load
-        self.load_bookings()
-        
-        # Auto-Refresh Timer (Real-time sync)
-        self.timer = QTimer(self)
-        self.timer.timeout.connect(self.load_bookings)
-        self.timer.start(5000) 
+        layout.addLayout(body_layout)
+        return page
+
+    def change_page(self, index):
+        self.stacked_widget.setCurrentIndex(index)
+        self.refresh_data()
+
+    def refresh_data(self):
+        if self.stacked_widget.currentIndex() == 0:
+            self.day_list_page.load_passengers()
+        else:
+            self.on_filter_changed()
 
     def load_bus_list(self):
         current_id = self.get_selected_bus_id()
@@ -226,10 +245,11 @@ class MainWindow(QMainWindow):
         self.load_bookings()
 
     def on_filter_changed(self):
-        self.load_bookings()
+        if hasattr(self, 'map_date_edit'):
+            self.load_bookings_map()
 
-    def load_bookings(self):
-        qdate = self.date_edit.date()
+    def load_bookings_map(self):
+        qdate = self.map_date_edit.date()
         py_date = datetime.date(qdate.year(), qdate.month(), qdate.day())
         bus_id = self.get_selected_bus_id()
 
@@ -292,7 +312,7 @@ class MainWindow(QMainWindow):
                 db.close()
 
     def open_trip_dialog(self):
-        qdate = self.date_edit.date()
+        qdate = self.map_date_edit.date()
         py_date = datetime.date(qdate.year(), qdate.month(), qdate.day())
         bus_id = self.get_selected_bus_id()
         
@@ -305,7 +325,7 @@ class MainWindow(QMainWindow):
             self.load_trip_info(py_date, bus_id)
 
     def open_report(self):
-        qdate = self.date_edit.date()
+        qdate = self.map_date_edit.date()
         py_date = datetime.date(qdate.year(), qdate.month(), qdate.day())
         bus_id = self.get_selected_bus_id()
         
