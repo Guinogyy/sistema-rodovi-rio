@@ -39,33 +39,10 @@ class ReportDialog(QDialog):
             db.connect(reuse_if_open=True)
             
             # Fetch Data
-            bus = Bus.get_or_none(Bus.id == self.bus_id)
-            trip = Trip.get_or_none(Trip.trip_date == self.trip_date, Trip.bus_id == self.bus_id)
             bookings = Booking.select().where(
                 (Booking.trip_date == self.trip_date) & 
                 (Booking.bus_id == self.bus_id)
             ).order_by(Booking.seat_number)
-            
-            # Header Info
-            bus_str = f"{bus.number} ({bus.plate})" if bus else "N/A"
-            
-            d1 = "..."
-            d2 = ""
-            
-            if trip:
-                if trip.registered_driver:
-                    d1 = f"{trip.registered_driver.name} ({trip.registered_driver.phone or ''})"
-                elif trip.driver_name:
-                    d1 = trip.driver_name
-                else:
-                    d1 = "Não definido"
-                
-                if trip.registered_driver_2:
-                    d2 = f" <br> <b>MOTORISTA 2:</b> {trip.registered_driver_2.name} ({trip.registered_driver_2.phone or ''})"
-                elif trip.driver_name_2:
-                    d2 = f" <br> <b>MOTORISTA 2:</b> {trip.driver_name_2}"
-            else:
-                d1 = "Não definido"
             
             # Logo Path (as URI for HTML)
             logo_path = resource_path(os.path.join('assets', 'logo.png')).replace('\\', '/')
@@ -96,9 +73,6 @@ class ReportDialog(QDialog):
                         </td>
                     </tr>
                 </table>
-                <hr>
-                <p><b>ÔNIBUS:</b> {bus_str}</p>
-                <p><b>MOTORISTA 1:</b> {d1} {d2}</p>
                 <hr>
                 <br>
                 <table>

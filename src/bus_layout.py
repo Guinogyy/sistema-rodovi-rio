@@ -73,40 +73,31 @@ def get_seat_layout(total_seats=44):
     temp_left = []
     temp_right = []
     
-    while current_seat < total_seats:
-        # Right Side Pair
-        s1 = current_seat
-        s2 = current_seat + 1
-        
-        if s1 > total_seats: break
-        
-        # Right Row: [Aisle, Window] -> [2, 1]
-        if s2 <= total_seats:
-            temp_right.append([s2, s1])
+    # Determine the seat numbers for the right and left sides.
+    # The original requirement was to have `[23, 24]` as the left bottom, implying
+    # odds up to 21/22 for right side, 23..44 for left side?
+    # Actually, the user asked for 44 seats, let's look at the original code structure.
+    # Right side gets seats 1-22, Left side gets 23-44.
+
+    # Right side: 1 to 22. Pairs: (1,2), (3,4) ... (21,22)
+    # Right row order: [Aisle, Window] -> Aisle is even, Window is odd -> [2, 1], [4, 3]...
+    right_seat = 1
+    while right_seat <= 22:
+        if right_seat + 1 <= 22:
+            temp_right.append([right_seat + 1, right_seat])
         else:
-            temp_right.append([s1]) # Only one seat left
-            
-        current_seat += 2
+            temp_right.append([right_seat])
+        right_seat += 2
         
-        # Left Side Pair
-        s3 = current_seat
-        s4 = current_seat + 1
-        
-        if s3 > total_seats: 
-            # Add empty placeholder on left if needed?
-            # Or just finish
-            pass
+    # Left side: 23 to 44. Pairs: (23,24), (25,26) ... (43,44)
+    # Left row order: [Window, Aisle] -> Window is odd, Aisle is even -> [23, 24], [25, 26]...
+    left_seat = 23
+    while left_seat <= total_seats:
+        if left_seat + 1 <= total_seats:
+            temp_left.append([left_seat, left_seat + 1])
         else:
-            if s4 <= total_seats:
-                # User Requirement: "numero impar é na janela e o par é no corredor"
-                # Left Side: Window is on the Left. Aisle is on the Right.
-                # So Order should be [Window, Aisle] -> [3, 4]
-                # Because in QHBoxLayout, the first widget added is on the Left.
-                temp_left.append([s3, s4]) 
-            else:
-                temp_left.append([s3])
-        
-        current_seat += 2
+            temp_left.append([left_seat])
+        left_seat += 2
 
     # Now we have temp_right = [[2,1], [6,5], ...] (from front to back)
     # We want to display back to front.

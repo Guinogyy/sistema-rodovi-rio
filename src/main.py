@@ -2,8 +2,8 @@ import sys
 import datetime
 import os
 from PyQt6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, 
-                             QHBoxLayout, QLabel, QDateEdit, QPushButton, QMessageBox, 
-                             QScrollArea, QComboBox, QFrame, QSplashScreen)
+                             QHBoxLayout, QLabel, QPushButton, QMessageBox,
+                             QScrollArea, QFrame, QSplashScreen)
 from PyQt6.QtCore import QDate, Qt, QTimer
 from PyQt6.QtGui import QIcon, QPixmap
 from qt_material import apply_stylesheet
@@ -52,66 +52,55 @@ class MainWindow(QMainWindow):
         header_layout = QVBoxLayout(header_container)
         header_layout.setContentsMargins(10, 5, 10, 5)
         
-        # Row 1: Date, Bus, Manage
+        # Date Navigation Row
         row1_layout = QHBoxLayout()
+        row1_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
         
-        date_label = QLabel("Data:")
-        date_label.setStyleSheet("font-weight: bold; font-size: 13px; border: none; background: transparent;")
-        self.date_edit = QDateEdit()
-        self.date_edit.setCalendarPopup(True)
-        self.date_edit.setDate(QDate.currentDate())
-        self.date_edit.setDisplayFormat("dd/MM/yyyy")
-        self.date_edit.dateChanged.connect(self.on_filter_changed)
-        self.date_edit.setStyleSheet("color: black; background: white; padding: 2px;")
+        self.current_qdate = QDate.currentDate()
 
-        bus_label = QLabel("Ônibus:")
-        bus_label.setStyleSheet("font-weight: bold; font-size: 13px; margin-left: 15px; border: none; background: transparent;")
-        self.bus_combo = QComboBox()
-        self.bus_combo.currentIndexChanged.connect(self.on_filter_changed)
-        self.bus_combo.setStyleSheet("color: black; background: white; padding: 2px; min-width: 150px;")
+        self.prev_day_btn = QPushButton("< Dia Anterior")
+        self.prev_day_btn.setStyleSheet("""
+            QPushButton {
+                background-color: #1976D2; color: white; border-radius: 4px; padding: 5px 15px; font-weight: bold; font-size: 14px;
+            }
+            QPushButton:hover { background-color: #115293; }
+        """)
+        self.prev_day_btn.clicked.connect(self.go_prev_day)
+        
+        self.date_display_label = QLabel(self.get_date_string())
+        self.date_display_label.setStyleSheet("font-weight: bold; font-size: 20px; color: #333; margin: 0 20px; background: transparent; border: none;")
+        self.date_display_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        
+        self.next_day_btn = QPushButton("Próximo Dia >")
+        self.next_day_btn.setStyleSheet("""
+            QPushButton {
+                background-color: #1976D2; color: white; border-radius: 4px; padding: 5px 15px; font-weight: bold; font-size: 14px;
+            }
+            QPushButton:hover { background-color: #115293; }
+        """)
+        self.next_day_btn.clicked.connect(self.go_next_day)
+        
+        row1_layout.addWidget(self.prev_day_btn)
+        row1_layout.addWidget(self.date_display_label)
+        row1_layout.addWidget(self.next_day_btn)
+        
+        # Actions Layout (to the right of date, or maybe below)
+        row2_layout = QHBoxLayout()
+        row2_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.manage_btn = QPushButton("Gerenciar")
         self.manage_btn.setStyleSheet("""
             QPushButton {
-                background-color: #00796B; 
+                background-color: #00796B;
                 color: white; 
                 border-radius: 4px; 
-                padding: 3px 8px;
-                font-size: 11px;
+                padding: 5px 15px;
+                font-size: 13px;
                 font-weight: bold;
             }
             QPushButton:hover { background-color: #004D40; }
         """)
         self.manage_btn.clicked.connect(self.open_registration)
-
-        row1_layout.addWidget(date_label)
-        row1_layout.addWidget(self.date_edit)
-        row1_layout.addWidget(bus_label)
-        row1_layout.addWidget(self.bus_combo)
-        row1_layout.addWidget(self.manage_btn)
-        row1_layout.addStretch()
-        
-        # Row 2: Info & Actions
-        row2_layout = QHBoxLayout()
-        
-        self.driver_label = QLabel("Motorista: ---")
-        self.driver_label.setStyleSheet("font-size: 13px; color: #D32F2F; font-weight: bold; border: none; background: transparent;")
-        
-        self.plate_label = QLabel("Placa: ---")
-        self.plate_label.setStyleSheet("font-size: 13px; color: #1976D2; font-weight: bold; margin-left: 15px; border: none; background: transparent;")
-        
-        self.edit_trip_btn = QPushButton("Alterar Viagem")
-        self.edit_trip_btn.setStyleSheet("""
-            QPushButton {
-                background-color: #333; 
-                color: white; 
-                border-radius: 4px; 
-                padding: 3px 8px;
-                font-size: 11px;
-            }
-            QPushButton:hover { background-color: #555; }
-        """)
-        self.edit_trip_btn.clicked.connect(self.open_trip_dialog)
 
         self.print_btn = QPushButton("Imprimir Lista")
         self.print_btn.setStyleSheet("""
@@ -119,18 +108,16 @@ class MainWindow(QMainWindow):
                 background-color: #5D4037; 
                 color: white; 
                 border-radius: 4px; 
-                padding: 3px 8px;
-                font-size: 11px;
+                padding: 5px 15px;
+                font-size: 13px;
+                font-weight: bold;
                 margin-left: 5px;
             }
             QPushButton:hover { background-color: #3E2723; }
         """)
         self.print_btn.clicked.connect(self.open_report)
         
-        row2_layout.addWidget(self.driver_label)
-        row2_layout.addWidget(self.plate_label)
-        row2_layout.addStretch()
-        row2_layout.addWidget(self.edit_trip_btn)
+        row2_layout.addWidget(self.manage_btn)
         row2_layout.addWidget(self.print_btn)
         
         header_layout.addLayout(row1_layout)
@@ -173,9 +160,6 @@ class MainWindow(QMainWindow):
         
         main_layout.addLayout(body_layout)
         
-        # Load Bus List
-        self.load_bus_list()
-        
         # Initial Load
         self.load_bookings()
         
@@ -184,128 +168,55 @@ class MainWindow(QMainWindow):
         self.timer.timeout.connect(self.load_bookings)
         self.timer.start(5000) 
 
-    def load_bus_list(self):
-        current_id = self.get_selected_bus_id()
-        self.bus_combo.blockSignals(True)
-        self.bus_combo.clear()
+    def get_date_string(self):
+        return f"VIAGEM DO DIA: {self.current_qdate.toString('dd/MM/yyyy')}"
         
-        buses = list(Bus.select())
-        if not buses:
-             self.bus_combo.addItem("Nenhum ônibus cadastrado", None)
-             self.bus_combo.setEnabled(False)
-        else:
-            self.bus_combo.setEnabled(True)
-            for bus in buses:
-                # Format: "1001 - ABC-1234"
-                display_text = f"{bus.number} - {bus.plate}"
-                self.bus_combo.addItem(display_text, bus.id)
-                
-            # Restore selection if possible
-            if current_id:
-                for i in range(self.bus_combo.count()):
-                    if self.bus_combo.itemData(i) == current_id:
-                        self.bus_combo.setCurrentIndex(i)
-                        break
-        
-        self.bus_combo.blockSignals(False)
+    def go_prev_day(self):
+        while True:
+            self.current_qdate = self.current_qdate.addDays(-1)
+            if self.current_qdate.dayOfWeek() in (4, 5):
+                break
+        self.date_display_label.setText(self.get_date_string())
+        self.on_filter_changed()
 
+    def go_next_day(self):
+        while True:
+            self.current_qdate = self.current_qdate.addDays(1)
+            if self.current_qdate.dayOfWeek() in (4, 5):
+                break
+        self.date_display_label.setText(self.get_date_string())
+        self.on_filter_changed()
+        
     def get_selected_bus_id(self):
-        # Returns the DB ID of the selected bus
-        if self.bus_combo.currentIndex() == -1:
-            return None
-        return self.bus_combo.currentData()
+        # We now assume a hardcoded bus_id of 1 for all trips
+        return 1
 
     def open_registration(self):
         dlg = RegistrationDialog(self)
-        # We need to detect if changes were made. 
-        # For simplicity, we just reload when the dialog closes.
         dlg.exec()
-        
-        # Always refresh list after closing the dialog
-        self.load_bus_list()
         self.load_bookings()
 
     def on_filter_changed(self):
         self.load_bookings()
 
     def load_bookings(self):
-        qdate = self.date_edit.date()
+        qdate = self.current_qdate
         py_date = datetime.date(qdate.year(), qdate.month(), qdate.day())
         bus_id = self.get_selected_bus_id()
 
         if not bus_id:
-            # Clear view if no bus selected
-            self.driver_label.setText("Motorista: ---")
-            self.plate_label.setText("Placa: ---")
-            # Maybe clear seats or show empty
+
             self.bus_widget.refresh_seats(py_date, -1) 
             return
 
-        # Check Trip Info (Driver/Plate)
-        self.load_trip_info(py_date, bus_id)
+        # Ensure we always use the fixed bus_id
+        bus_id = self.get_selected_bus_id()
 
         # Refresh Bus View
         self.bus_widget.refresh_seats(py_date, bus_id)
 
-    def load_trip_info(self, trip_date, bus_id):
-        try:
-            db.connect(reuse_if_open=True)
-            trip = Trip.get_or_none(Trip.trip_date == trip_date, Trip.bus_id == bus_id)
-            
-            driver_name = "Não definido"
-            plate_info = "---"
-            
-            # Logic: Check registered relations first, fallback to legacy text fields
-            if trip:
-                d1 = "..."
-                d2 = ""
-                
-                if trip.registered_driver:
-                    d1 = trip.registered_driver.name
-                elif trip.driver_name:
-                    d1 = trip.driver_name
-                else:
-                    d1 = "Não definido"
-                
-                if trip.registered_driver_2:
-                    d2 = f" / {trip.registered_driver_2.name}"
-                elif trip.driver_name_2:
-                    d2 = f" / {trip.driver_name_2}"
-                
-                driver_name = d1 + d2
-                
-                bus = Bus.get_or_none(Bus.id == bus_id)
-                if bus:
-                    plate_info = bus.plate
-            else:
-                 bus = Bus.get_or_none(Bus.id == bus_id)
-                 if bus:
-                     plate_info = bus.plate
-            
-            self.driver_label.setText(f"Motorista: {driver_name}")
-            self.plate_label.setText(f"Placa: {plate_info}")
-                
-        except Exception as e:
-            print(f"Error loading trip info: {e}")
-        finally:
-            if not db.is_closed():
-                db.close()
-
-    def open_trip_dialog(self):
-        qdate = self.date_edit.date()
-        py_date = datetime.date(qdate.year(), qdate.month(), qdate.day())
-        bus_id = self.get_selected_bus_id()
-        
-        if not bus_id:
-            QMessageBox.warning(self, "Aviso", "Selecione um ônibus primeiro.")
-            return
-        
-        dlg = TripDialog(py_date, bus_id, self)
-        if dlg.exec():
-            self.load_trip_info(py_date, bus_id)
-
     def open_report(self):
-        qdate = self.date_edit.date()
+        qdate = self.current_qdate
         py_date = datetime.date(qdate.year(), qdate.month(), qdate.day())
         bus_id = self.get_selected_bus_id()
         
