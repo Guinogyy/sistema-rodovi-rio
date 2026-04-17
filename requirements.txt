@@ -3,3 +3,4 @@ PyQt6
 psycopg2-binary
 python-dotenv
 qt-material
+Flask==3.0.3
