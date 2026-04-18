@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block content %}
+<style>
+    .bus-container {
+        background-color: #e0e0e0;
+        border-radius: 20px;
+        padding: 15px;
+        margin-top: 15px;
+    }
+    .bus-row {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 10px;
+    }
+    .seat-group {
+        display: flex;
+        gap: 5px;
+    }
+    .seat {
+        width: 45px;
+        height: 45px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 8px;
+        border-top-left-radius: 15px;
+        border-top-right-radius: 15px;
+        font-weight: bold;
+        color: white;
+        text-decoration: none;
+        font-size: 14px;
+        border: 2px solid transparent;
+    }
+    .seat.free {
+        background-color: #4CAF50;
+        border-color: #1b5e20;
+    }
+    .seat.occupied {
+        background-color: #F44336;
+        border-color: #b71c1c;
+        pointer-events: none; /* Can't click */
+    }
+    .seat.blocked {
+        background-color: #9E9E9E;
+        border-color: #424242;
+        pointer-events: none;
+    }
+    .driver-area {
+        background-color: #2196F3;
+        color: white;
+        text-align: center;
+        padding: 10px;
+        border-radius: 5px;
+        margin-top: 20px;
+        font-weight: bold;
+    }
+    .legend {
+        display: flex;
+        justify-content: space-around;
+        margin-top: 20px;
+        font-size: 14px;
+    }
+    .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+    }
+    .legend-box {
+        width: 15px; height: 15px; border-radius: 3px;
+    }
+</style>
+
+<a href="{{ url_for('index') }}" style="text-decoration: none; color: #1976D2; font-weight: bold;">← Voltar para Datas</a>
+
+<h3 style="text-align: center; color: #333;">Viagem: {{ date.strftime('%d/%m/%Y') }}</h3>
+
+<div class="legend">
+    <div class="legend-item"><div class="legend-box" style="background: #4CAF50;"></div> Livre</div>
+    <div class="legend-item"><div class="legend-box" style="background: #F44336;"></div> Ocupado</div>
+</div>
+
+<div class="bus-container">
+    <div style="text-align: center; color: #555; font-style: italic; margin-bottom: 15px;">Fundo do Ônibus</div>
+
+    <!-- Render rows -->
+    <!-- left_rows and right_rows are aligned by index -->
+    {% for i in range(left_rows|length) %}
+        <div class="bus-row">
+            <!-- Left Side -->
+            <div class="seat-group">
+                {% for seat in left_rows[i] %}
+                    {% if seat in blocked_seats %}
+                        <div class="seat blocked">{{ seat }}</div>
+                    {% elif seat in occupied_seats %}
+                        <div class="seat occupied">{{ seat }}</div>
+                    {% else %}
+                        <a href="{{ url_for('book_seat', date_str=date_str, seat=seat) }}" class="seat free">{{ seat }}</a>
+                    {% endif %}
+                {% endfor %}
+            </div>
+
+            <!-- Aisle -->
+            <div style="width: 20px;"></div>
+
+            <!-- Right Side -->
+            <div class="seat-group">
+                {% for seat in right_rows[i] %}
+                    {% if seat in blocked_seats %}
+                        <div class="seat blocked">{{ seat }}</div>
+                    {% elif seat in occupied_seats %}
+                        <div class="seat occupied">{{ seat }}</div>
+                    {% else %}
+                        <a href="{{ url_for('book_seat', date_str=date_str, seat=seat) }}" class="seat free">{{ seat }}</a>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+    {% endfor %}
+
+    <div class="bus-row" style="justify-content: flex-end;">
+        <div class="driver-area" style="width: 45%; margin-right: 5px;">MOTORISTA</div>
+    </div>
+</div>
+
+{% endblock %}
