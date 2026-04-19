@@ -6,7 +6,7 @@ from database import Booking, db, initialize_db
 from bus_layout import get_seat_layout
 
 app = Flask(__name__)
-app.secret_key = "super_secret_mobile_key" # Required for flash messages
+app.secret_key = os.environ.get("FLASK_SECRET_KEY", "default-dev-key") # Required for flash messages
 
 TOTAL_SEATS = 44
 
@@ -17,7 +17,7 @@ def get_upcoming_dates(num_dates=4):
     # If today is Thu (3) or Fri (4), include it if we want, let's include it.
     current = today
     while len(dates) < num_dates:
-        if current.dayOfWeek() if hasattr(current, 'dayOfWeek') else current.weekday() in (3, 4):
+        if current.weekday() in (3, 4):
             dates.append(current)
         current += datetime.timedelta(days=1)
     return dates
