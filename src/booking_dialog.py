@@ -15,7 +15,6 @@ class BookingDialog(QDialog):
         self.seat_number = seat_number
         self.bus_id = bus_id
         self.booking_record = None
-        self.bus_info_text = f"ID: {bus_id}"
         
         # Estilo visual do diálogo
         self.setStyleSheet("""
@@ -37,22 +36,8 @@ class BookingDialog(QDialog):
             }
         """)
         
-        self.load_bus_info()
         self.init_ui()
         self.load_data()
-
-    def load_bus_info(self):
-        try:
-            db.connect(reuse_if_open=True)
-            bus = Bus.get_or_none(Bus.id == self.bus_id)
-            if bus:
-                # Exibe número e placa do ônibus [cite: 2]
-                self.bus_info_text = f"{bus.number} ({bus.plate})"
-        except Exception as e:
-            print(f"Erro ao carregar info do ônibus: {e}")
-        finally:
-            if not db.is_closed():
-                db.close()
 
     def init_ui(self):
         self.setWindowTitle(f"Reserva - Assento {self.seat_number}")
@@ -62,8 +47,8 @@ class BookingDialog(QDialog):
         layout.setSpacing(8)
         layout.setContentsMargins(20, 20, 20, 20)
         
-        # Cabeçalho com informações da viagem [cite: 1, 2, 15]
-        info_label = QLabel(f"DATA: {self.trip_date.strftime('%d/%m/%Y')}  |  ÔNIBUS: {self.bus_info_text}  |  ASSENTO: {self.seat_number}")
+        # Cabeçalho com informações da viagem
+        info_label = QLabel(f"DATA: {self.trip_date.strftime('%d/%m/%Y')}  |  ASSENTO: {self.seat_number}")
         info_label.setStyleSheet("font-size: 16px; color: #1976D2; border-bottom: 2px solid #1976D2; padding-bottom: 5px;")
         info_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(info_label)
@@ -241,10 +226,9 @@ class BookingDialog(QDialog):
             logo_path = resource_path(os.path.join('assets', 'logo.png')).replace('\\', '/')
             logo_html = ""
             if os.path.exists(logo_path):
-                # CORREÇÃO: Usando logo_path em vez de logo_html dentro da string
                 logo_html = f"<img src='file:///{logo_path}' width='50' style='display:block; margin: 0 auto;'>"
             
-            # Montagem do HTML para impressão [cite: 1, 2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+            # Montagem do HTML para impressão
             html = f"""
             <html>
             <body style="font-family: monospace; font-size: 10pt; width: 100%;">
@@ -255,7 +239,6 @@ class BookingDialog(QDialog):
                 </center>
                 <hr style="border-top: 1px dashed black;">
                 <p><b>Data da Viagem:</b> {self.trip_date.strftime('%d/%m/%Y')}</p>
-                <p><b>Onibus:</b> {self.bus_info_text}</p>
                 <p><b>Destino:</b> {self.booking_record.destination or '--'}</p>
                 <p><b>Embarque:</b> {self.booking_record.boarding_location or '--'}</p>
                 <hr style="border-top: 1px dashed black;">

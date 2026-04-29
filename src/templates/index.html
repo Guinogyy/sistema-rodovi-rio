@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2 style="text-align: center; color: #333;">Escolha a Data</h2>
+
+{% for d in dates %}
+    <a href="{{ url_for('seat_map', date_str=d.strftime('%Y-%m-%d')) }}" class="btn">
+        {{ d.strftime('%d/%m/%Y') }}
+        {% if d.weekday() == 3 %} (Quinta) {% else %} (Sexta) {% endif %}
+    </a>
+{% endfor %}
+
+{% endblock %}

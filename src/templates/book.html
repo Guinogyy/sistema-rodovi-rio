@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block content %}
+<style>
+    .form-group {
+        margin-bottom: 15px;
+    }
+    label {
+        display: block;
+        font-weight: bold;
+        margin-bottom: 5px;
+        color: #333;
+    }
+    input[type="text"] {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid #ccc;
+        border-radius: 5px;
+        font-size: 16px;
+        box-sizing: border-box;
+    }
+    .info-box {
+        background-color: #E3F2FD;
+        padding: 15px;
+        border-radius: 8px;
+        margin-bottom: 20px;
+        border-left: 5px solid #1976D2;
+    }
+</style>
+
+<div class="info-box">
+    <strong style="color: #1976D2; font-size: 18px;">Nova Reserva</strong><br><br>
+    <b>Data:</b> {{ date.strftime('%d/%m/%Y') }}<br>
+    <b>Poltrona:</b> {{ seat }}
+</div>
+
+<form method="POST">
+    <div class="form-group">
+        <label>Nome do Passageiro *</label>
+        <input type="text" name="name" required placeholder="Nome Completo">
+    </div>
+
+    <div class="form-group">
+        <label>RG (Opcional)</label>
+        <input type="text" name="rg" placeholder="Apenas números">
+    </div>
+
+    <div class="form-group">
+        <label>Local de Embarque (Opcional)</label>
+        <input type="text" name="boarding" placeholder="Ex: Rodoviária">
+    </div>
+
+    <div class="form-group">
+        <label>Destino (Opcional)</label>
+        <input type="text" name="dest" placeholder="Ex: São Paulo">
+    </div>
+
+    <button type="submit" class="btn">Confirmar Reserva</button>
+    <a href="{{ url_for('seat_map', date_str=date_str) }}" class="btn btn-cancel">Cancelar</a>
+</form>
+
+{% endblock %}
